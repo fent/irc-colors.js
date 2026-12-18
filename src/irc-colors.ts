@@ -355,12 +355,15 @@ const addGetters = (
       const colorFn = colorsModule[
         color as keyof IrcColors
       ] as unknown as ColorTransform;
+      let cached: ColorFunction | undefined;
       Object.defineProperty(fn, color, {
         get: () => {
-          const chainedFn = ((str: string) =>
-            colorFn((fn as ColorFunction)(str))) as unknown as ColorFunction;
-          addGetters(chainedFn, types.concat(type));
-          return chainedFn;
+          if (!cached) {
+            cached = ((str: string) =>
+              colorFn((fn as ColorFunction)(str))) as unknown as ColorFunction;
+            addGetters(cached, types.concat(type));
+          }
+          return cached;
         },
       });
     }
