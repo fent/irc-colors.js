@@ -103,6 +103,7 @@ declare global {
 interface StylePosition {
   char: string;
   pos: number;
+  effectivePos: number;
 }
 
 const colors: Record<string, ForegroundColor[]> = {
@@ -270,37 +271,60 @@ const extras: Record<ExtraName, ColorFunction> = {
     str.replace(colorCodePattern, '')) as ColorFunction,
 
   stripStyle: ((str: string) => {
+    const len = str.length;
     const delimiterStack: StylePosition[] = [];
-    for (let i = 0, len = str.length; i < len; i++) {
+    const remove = new Uint8Array(len);
+    let removedCount = 0;
+
+    for (let i = 0; i < len; i++) {
       const char = str[i];
       if (styleChars[char] || char === colorChar) {
         const lastEntry = delimiterStack[delimiterStack.length - 1];
         if (lastEntry && lastEntry.char === char) {
-          const startPos = lastEntry.pos;
           // Don't strip out styles with no characters inbetween.
           // And don't strip out color codes.
-          if (i - startPos > 1 && char !== colorChar) {
-            str =
-              str.slice(0, startPos) +
-              str.slice(startPos + 1, i) +
-              str.slice(i + 1);
-            i -= 2;
+          if (
+            i - removedCount - lastEntry.effectivePos > 1 &&
+            char !== colorChar
+          ) {
+            remove[lastEntry.pos] = 1;
+            remove[i] = 1;
+            removedCount += 2;
           }
           delimiterStack.pop();
         } else {
-          delimiterStack.push({ char: str[i], pos: i });
+          delimiterStack.push({ char, pos: i, effectivePos: i - removedCount });
         }
       }
     }
 
     // Remove any unmatching style characters.
-    // Traverse list backwards to make removing less complicated.
-    for (const entry of delimiterStack.reverse()) {
+    for (let i = 0; i < delimiterStack.length; i++) {
+      const entry = delimiterStack[i];
       if (entry.char !== colorChar) {
-        str = str.slice(0, entry.pos) + str.slice(entry.pos + 1);
+        remove[entry.pos] = 1;
+        removedCount++;
       }
     }
-    return str;
+
+    if (removedCount === 0) {
+      return str;
+    }
+
+    let out = '';
+    let segStart = 0;
+    for (let i = 0; i < len; i++) {
+      if (remove[i]) {
+        if (i > segStart) {
+          out += str.slice(segStart, i);
+        }
+        segStart = i + 1;
+      }
+    }
+    if (segStart < len) {
+      out += str.slice(segStart);
+    }
+    return out;
   }) as ColorFunction,
 
   stripColorsAndStyle: ((str: string) =>
