@@ -228,35 +228,40 @@ const graphemeSegmenter = new Intl.Segmenter(undefined, {
   granularity: 'grapheme',
 });
 
-const splitGraphemes = (str: string): string[] =>
-  Array.from(graphemeSegmenter.segment(str), ({ segment }) => segment);
+const fgColorSet = new Set<string>(allColors.fg);
+const defaultRainbowFns = defaultRainbowPalette.map(
+  (color) => colorsModule[color],
+);
+const whitespacePattern = /\s/;
 
 const custom = {
   rainbow: ((str: string, colorArr?: string[]) => {
-    const palette = colorArr ?? defaultRainbowPalette;
-    if (palette.length === 0) {
-      throw new Error('Rainbow palette must contain at least one color');
+    let paletteFns: ((s: string) => string)[];
+    if (colorArr) {
+      if (colorArr.length === 0) {
+        throw new Error('Rainbow palette must contain at least one color');
+      }
+
+      // Validate the whole palette up front so an invalid entry fails even when
+      // the string is too short to reach its index.
+      paletteFns = colorArr.map((color) => {
+        if (!fgColorSet.has(color)) {
+          throw new Error(`Unknown rainbow palette color: ${color}`);
+        }
+        return colorsModule[color as ForegroundColor];
+      });
+    } else {
+      paletteFns = defaultRainbowFns;
     }
 
-    // Validate the whole palette up front so an invalid entry fails even when
-    // the string is too short to reach its index.
-    const paletteFns = palette.map((color) => {
-      if (!allColors.fg.includes(color as ForegroundColor)) {
-        throw new Error(`Unknown rainbow palette color: ${color}`);
-      }
-      return colorsModule[color as ForegroundColor];
-    });
-
     let i = 0;
-    return splitGraphemes(str)
-      .map((grapheme) => {
-        if (/\s/.test(grapheme)) {
-          return grapheme;
-        }
-
-        return paletteFns[i++ % paletteFns.length](grapheme);
-      })
-      .join('');
+    let out = '';
+    for (const { segment } of graphemeSegmenter.segment(str)) {
+      out += whitespacePattern.test(segment)
+        ? segment
+        : paletteFns[i++ % paletteFns.length](segment);
+    }
+    return out;
   }) as RainbowFunction,
 };
 
