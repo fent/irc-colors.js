@@ -171,6 +171,14 @@ describe('Global syntax string binding', () => {
       ('a'.irc as unknown as Record<string, unknown>).nope,
       undefined,
     );
+    assert.equal(
+      ('a'.irc.bold as unknown as Record<string, unknown>).nope,
+      undefined,
+    );
+    assert.equal(
+      ('a'.irc.bold as unknown as Record<string, unknown>).italic,
+      undefined,
+    );
   });
 });
 

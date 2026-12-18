@@ -389,20 +389,28 @@ for (const type of categoryKeys) {
   }
 }
 
+const wrapGlobal = (str: string, chainFn: ColorFunction): GlobalColorFunction =>
+  new Proxy((() => chainFn(str)) as GlobalColorFunction, {
+    get(_target, prop) {
+      const next = colorTypes[prop as string]
+        ? (chainFn as unknown as Record<string | symbol, unknown>)[prop]
+        : undefined;
+      return typeof next === 'function'
+        ? wrapGlobal(str, next as ColorFunction)
+        : undefined;
+    },
+  });
+
 const createGlobalColors = (str: string): GlobalIrcColors =>
   new Proxy({} as GlobalIrcColors, {
     get(_target, prop) {
-      const type = colorTypes[prop as string];
-      if (!type) {
+      if (!colorTypes[prop as string]) {
         return undefined;
       }
-
-      const colorFn = colorsModule[
-        prop as keyof IrcColors
-      ] as unknown as ColorTransform;
-      const fn = (() => colorFn(str)) as unknown as GlobalColorFunction;
-      addGetters(fn, [type]);
-      return fn;
+      return wrapGlobal(
+        str,
+        colorsModule[prop as keyof IrcColors] as unknown as ColorFunction,
+      );
     },
   });
 
