@@ -5,6 +5,7 @@ Color and formatting for irc made easy.
 [![npm](https://img.shields.io/npm/v/irc-colors)](https://www.npmjs.com/package/irc-colors)
 [![Node.js CI](https://github.com/fent/irc-colors.js/actions/workflows/nodejs.yml/badge.svg)](https://github.com/fent/irc-colors.js/actions/workflows/nodejs.yml)
 [![codecov](https://codecov.io/gh/fent/irc-colors.js/branch/master/graph/badge.svg)](https://codecov.io/gh/fent/irc-colors.js)
+[![CodSpeed Badge](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://codspeed.io/fent/irc-colors.js)
 
 
 
