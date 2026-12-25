@@ -1,4 +1,4 @@
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import colors, { bold, red, stripColors } from '..';
 
 describe('Exports', () => {
