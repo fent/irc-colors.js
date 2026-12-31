@@ -146,7 +146,7 @@ const colorChar = '\x03';
 const zeroWidthBold = styles.bold + styles.bold;
 const leadingCommaDigitPattern = /^,\d/;
 const leadingColorCodePattern = new RegExp(
-  `^${colorChar}(?<fg>\\d{1,2})(?:,\\d{1,2})?`,
+  `^${colorChar}(?<fg>\\d{1,2})(?:,(?<bg>\\d{1,2}))?`,
 );
 // A color code is `\x03<fg>,<bg>` where each of fg and bg is 1-2 digits.
 // The optional zero-width bold pair protects a literal leading ",\d".
@@ -169,31 +169,46 @@ for (const code of Object.keys(colors)) {
   // Foreground.
   // If the string begins with /,\d/,
   // it can undesirably apply a background color.
-  const fg = ((str: string) =>
-    colorChar +
-    code +
-    (leadingCommaDigitPattern.test(str) ? zeroWidthBold : '') +
-    str +
-    colorChar) as ColorFunction;
+  const fg = ((str: string) => {
+    const match = leadingColorCodePattern.exec(str);
+    if (match?.groups?.bg) {
+      const rest = str.slice(match[0].length);
+      if (
+        rest.endsWith(colorChar) &&
+        rest.indexOf(colorChar) === rest.length - 1
+      ) {
+        return `${colorChar}${code},${match.groups.bg}${rest}`;
+      }
+    }
+    return (
+      colorChar +
+      code +
+      (leadingCommaDigitPattern.test(str) ? zeroWidthBold : '') +
+      str +
+      colorChar
+    );
+  }) as ColorFunction;
 
   // Background.
   const bg = ((str: string) => {
-    // If the string begins with a foreground color already applied,
-    // use it to save string space and replace any existing background.
-    const match = leadingColorCodePattern.exec(str);
-    if (match?.groups) {
-      const rest = str.slice(match[0].length);
-      return (
-        colorChar +
-        match.groups.fg +
-        ',' +
-        code +
-        (rest.startsWith(zeroWidthBold)
-          ? rest.slice(zeroWidthBold.length)
-          : rest)
-      );
-    }
-    return `${colorChar}01,${code}${str}${colorChar}`;
+    const start = `${colorChar}01,${code}`;
+    if (!str.includes(colorChar)) return start + str + colorChar;
+
+    // An inner reset ends both colors. Restore the background for the
+    // remaining text and keep the foreground of each explicit color span.
+    const colored = str.replace(
+      colorCodePattern,
+      (token, pair, _bg, _bold, offset) => {
+        if (pair) return `${colorChar}${pair.split(',')[0]},${code}`;
+        return offset + token.length === str.length ? colorChar : start;
+      },
+    );
+    const prefix = str.startsWith(colorChar) ? '' : start;
+    const single =
+      leadingColorCodePattern.test(str) && !str.includes(colorChar, 1);
+    return (
+      prefix + colored + (single || str.endsWith(colorChar) ? '' : colorChar)
+    );
   }) as ColorFunction;
 
   for (const color of colors[code]) {
