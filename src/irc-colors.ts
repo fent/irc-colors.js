@@ -144,6 +144,7 @@ for (const key of styleNames) {
 // Coloring character.
 const colorChar = '\x03';
 const zeroWidthBold = styles.bold + styles.bold;
+const backgroundSpanPattern = /^\x03\d{1,2}(,\d{1,2}[^\x03]*\x03)$/;
 const leadingCommaDigitPattern = /^,\d/;
 const leadingColorCodePattern = new RegExp(
   `^${colorChar}(?<fg>\\d{1,2})(?:,\\d{1,2})?`,
@@ -167,14 +168,17 @@ const colorsModule = {} as IrcColors;
 // Make color functions for both foreground and background.
 for (const code of Object.keys(colors)) {
   // Foreground.
-  // If the string begins with /,\d/,
-  // it can undesirably apply a background color.
-  const fg = ((str: string) =>
-    colorChar +
-    code +
-    (leadingCommaDigitPattern.test(str) ? zeroWidthBold : '') +
-    str +
-    colorChar) as ColorFunction;
+  const fg = ((str: string) => {
+    // In a reverse chain like bgblue.red, replace just the foreground.
+    if (str.startsWith(colorChar)) {
+      const match = backgroundSpanPattern.exec(str);
+      if (match) return colorChar + code + match[1];
+    }
+
+    // Protect a literal leading comma followed by a digit.
+    const protect = str.startsWith(',') && leadingCommaDigitPattern.test(str);
+    return colorChar + code + (protect ? zeroWidthBold : '') + str + colorChar;
+  }) as ColorFunction;
 
   // Background.
   const bg = ((str: string) => {

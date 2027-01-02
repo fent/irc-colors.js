@@ -183,6 +183,21 @@ describe('Global syntax string binding', () => {
 });
 
 describe('Background colors', () => {
+  it('keeps foreground and background in either order', () => {
+    for (const text of ['hello', ',1 hi']) {
+      assert.equal(c.bgblue.red(text), c.red.bgblue(text));
+      assert.equal(text.irc.bgblue.red(), c.red.bgblue(text));
+      assert.equal(c.stripColors(c.bgblue.red(text)), text);
+    }
+    assert.equal(c.red('\x039,5x\x03'), '\x0304,5x\x03');
+  });
+
+  it('only merges a background that spans the whole string', () => {
+    const mixed = `${c.bgblue('hello')} ${c.bgblue('world')}`;
+    assert.equal(c.red(mixed), `\x0304${mixed}\x03`);
+    assert.equal(c.red('\x0301,12x'), '\x0304\x0301,12x\x03');
+  });
+
   it('replaces a background that is already applied', () => {
     assert.equal(c.bgred(c.bgblue('x')), '\x0301,04x\x03');
     assert.equal(c.stripColors(c.bgred(c.bgblue('x'))), 'x');
