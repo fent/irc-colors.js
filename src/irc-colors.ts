@@ -145,12 +145,24 @@ for (const key of styleNames) {
 const colorChar = '\x03';
 const zeroWidthBold = styles.bold + styles.bold;
 const leadingCommaDigitPattern = /^,\d/;
-const leadingColorCodePattern = new RegExp(
-  `^${colorChar}(?<fg>\\d{1,2})(?:,\\d{1,2})?`,
-);
+
+const isDigit = (char: string) => char >= '0' && char <= '9';
+
 // A color code is `\x03<fg>,<bg>` where each of fg and bg is 1-2 digits.
 // The optional zero-width bold pair protects a literal leading ",\d".
-const colorCodePattern = /\x03(\d{1,2}(,\d{1,2})?)?(\x02\x02)?/g;
+const colorCodePattern = /\x03(?:(\d{1,2})(?:,\d{1,2})?)?(?:\x02\x02)?/g;
+
+// An internal reset clears both colors. Restore the background for
+// plain text and keep the foreground of each explicit color span.
+const colorSpans = (str: string, code: string) => {
+  const colored = str.replace(colorCodePattern, (token, fg, offset) => {
+    if (fg) return `${colorChar}${fg},${code}`;
+    const after = offset + token.length;
+    if (after === str.length) return colorChar;
+    return str[after] === colorChar ? '' : `${colorChar}01,${code}`;
+  });
+  return str.endsWith(colorChar) ? colored : colored + colorChar;
+};
 
 const allColors: Record<Category, string[]> = {
   fg: [],
@@ -178,22 +190,25 @@ for (const code of Object.keys(colors)) {
 
   // Background.
   const bg = ((str: string) => {
-    // If the string begins with a foreground color already applied,
-    // use it to save string space and replace any existing background.
-    const match = leadingColorCodePattern.exec(str);
-    if (match?.groups) {
-      const rest = str.slice(match[0].length);
-      return (
-        colorChar +
-        match.groups.fg +
-        ',' +
-        code +
-        (rest.startsWith(zeroWidthBold)
-          ? rest.slice(zeroWidthBold.length)
-          : rest)
-      );
+    if (!str.startsWith(colorChar) || !isDigit(str[1])) {
+      return `${colorChar}01,${code}${str}${colorChar}`;
     }
-    return `${colorChar}01,${code}${str}${colorChar}`;
+
+    const next = str.indexOf(colorChar, 1);
+    if (next !== -1 && next < str.length - 1) {
+      return colorSpans(str, code);
+    }
+
+    // Keep the foreground and skip any existing background.
+    const fgEnd = isDigit(str[2]) ? 3 : 2;
+    let textStart = fgEnd;
+    if (str[fgEnd] === ',' && isDigit(str[fgEnd + 1])) {
+      textStart += isDigit(str[fgEnd + 2]) ? 3 : 2;
+    }
+    if (str.startsWith(zeroWidthBold, textStart)) {
+      textStart += zeroWidthBold.length;
+    }
+    return `${str.slice(0, fgEnd)},${code}${str.slice(textStart)}`;
   }) as ColorFunction;
 
   for (const color of colors[code]) {

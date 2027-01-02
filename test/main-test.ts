@@ -206,6 +206,18 @@ describe('Background colors', () => {
     assert.equal(c.bgred(c.bgblue(c.red(',1 hi'))), '\x0304,04,1 hi\x03');
     assert.equal(c.stripColors(c.bgred(c.bgblue(c.red(',1 hi')))), ',1 hi');
   });
+
+  it('restores the background after an internal color reset', () => {
+    const text = c.bgred(`${c.blue('hello')} world`);
+    assert.equal(text, '\x0312,04hello\x0301,04 world\x03');
+    assert.equal(c.stripColors(text), 'hello world');
+  });
+
+  it('keeps each foreground when applying a background across spans', () => {
+    const text = c.bgred(`${c.blue('a')}${c.green(',1')} ${c.red('b')}`);
+    assert.equal(text, '\x0312,04a\x0303,04,1\x0301,04 \x0304,04b\x03');
+    assert.equal(c.stripColors(text), 'a,1 b');
+  });
 });
 
 describe('Strip color codes with literal commas', () => {
