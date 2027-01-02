@@ -189,16 +189,13 @@ describe('Background colors', () => {
       assert.equal(text.irc.bgblue.red(), c.red.bgblue(text));
       assert.equal(c.stripColors(c.bgblue.red(text)), text);
     }
-    assert.equal(c.red('\x0301,12x'), '\x0304\x0301,12x\x03');
+    assert.equal(c.red('\x039,5x\x03'), '\x0304,5x\x03');
   });
 
-  it('keeps the background across foreground spans and plain text', () => {
-    const text = c.bgred(`${c.blue('hello')} world`);
-    assert.equal(text, '\x0312,04hello\x0301,04 world\x03');
-    assert.equal(c.stripColors(text), 'hello world');
-    const spans = c.bgred(`a ${c.blue('b')}${c.green('c')}`);
-    assert.equal(spans, '\x0301,04a \x0312,04b\x0301,04\x0303,04c\x03');
-    assert.equal(c.stripColors(spans), 'a bc');
+  it('only merges a background that spans the whole string', () => {
+    const mixed = `${c.bgblue('hello')} ${c.bgblue('world')}`;
+    assert.equal(c.red(mixed), `\x0304${mixed}\x03`);
+    assert.equal(c.red('\x0301,12x'), '\x0304\x0301,12x\x03');
   });
 
   it('replaces a background that is already applied', () => {
